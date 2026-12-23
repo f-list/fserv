@@ -84,6 +84,7 @@ unsigned long long Server::statStartTime = 0;
 #define CONNECTION_TIMEOUT_PERIOD 120.
 #define CONNECTION_TIMEOUT_PERIOD_IDENT 30.
 #define CONNECTION_PING_TIME CONNECTION_TIMEOUT_PERIOD/4.
+#define LOGIN_REPLY_BUDGET 0.005
 // This is 1MB
 #define MAX_CONNECTION_READ_BUFFER 0x100000
 // This is 8kB
@@ -506,10 +507,12 @@ void Server::pingCallback(struct ev_loop* loop, ev_timer* w, int revents) {
 void Server::processWakeupCallback(struct ev_loop* loop, ev_async* w, int revents) {
     DLOG(INFO) << "Processing async wakeup.";
 
+    // ^ Yield between logins so a reconnect storm can not hold up chat.
+    const ev_tstamp deadline = ev_time() + LOGIN_REPLY_BUDGET;
     LoginReply* reply = LoginEvHTTPClient::getReply();
     while (reply) {
         ConnectionPtr con = reply->connection;
-        if (!con->closed) {
+        if (!con->closed && !con->delayClose) {
             FReturnCode code = processLogin(con.get(), reply->message, reply->success);
             if (code != FERR_OK) {
                 con->sendError(code);
@@ -519,6 +522,10 @@ void Server::processWakeupCallback(struct ev_loop* loop, ev_async* w, int revent
             DLOG(WARNING) << "Received login reply for closed connection.";
         }
         delete reply;
+        if (ev_time() > deadline) {
+            ev_async_send(loop, w);
+            return;
+        }
         reply = LoginEvHTTPClient::getReply();
     }
 }
