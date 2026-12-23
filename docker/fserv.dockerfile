@@ -1,7 +1,6 @@
 FROM local:builder as build
 WORKDIR /root/compile/
 COPY . .
-ENV DEBUG=1
 RUN make -j2 && make install
 
 FROM ubuntu:18.04
