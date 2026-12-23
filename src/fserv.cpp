@@ -134,5 +134,7 @@ int main(int argc, char* argv[]) {
     curl_global_cleanup();
     LOG(INFO) << "Server shutdown completed.";
     google::ShutdownGoogleLogging();
-    return 0;
+    fflush(stdout);
+    // ! Skips static destructors, which abort if anyone is still connected.
+    _exit(0);
 }

@@ -701,10 +701,10 @@ void Server::run() {
         rtb_listen = 0;
     }
 
-    loggerStop();
     ServerState::saveChannels();
     ServerState::saveOps();
     ServerState::saveBans();
+    loggerStop();
     ServerState::cleanupChannels();
     shutdownTimer();
     shutdownAsyncLoop();
@@ -1280,6 +1280,12 @@ void Server::initAsyncLoop() {
     http_async = new ev_async;
     ev_async_init(http_async, Server::processHTTPWakeup);
     ev_async_start(server_loop, http_async);
+    static ev_signal onTerm, onInt;
+    auto stop = [](struct ev_loop*, ev_signal*, int) { Server::startShutdown(); };
+    ev_signal_init(&onTerm, stop, SIGTERM);
+    ev_signal_init(&onInt, stop, SIGINT);
+    ev_signal_start(server_loop, &onTerm);
+    ev_signal_start(server_loop, &onInt);
 }
 
 void Server::shutdownAsyncLoop() {

@@ -177,7 +177,8 @@ void ChatLogThread::stopThread() {
         delete it;
     }
     connectionList.clear();
-    ev_async_send(logger_loop, logger_async);
+    if (logger_loop && logger_async)
+        ev_async_send(logger_loop, logger_async);
     pthread_join(logThread, 0);
 }
 
