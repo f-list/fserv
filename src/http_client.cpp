@@ -177,6 +177,8 @@ void HTTPClient::processRequest(HTTPRequest* request) {
     CURLMcode err;
     if (!easy) {
         LOG(WARNING) << "Failed to create easy curl handle for request with url: " << request->url();
+        if (request->codeCallback())
+            request->codeCallback()(request->reply());
         delete request;
         return;
     }
@@ -198,6 +200,8 @@ void HTTPClient::processRequest(HTTPRequest* request) {
     if (err != CURLM_OK) {
         LOG(WARNING) << "Failed to add easy to multi with url: " << request->url();
         curl_easy_cleanup(easy);
+        if (request->codeCallback())
+            request->codeCallback()(request->reply());
         delete request;
         return;
     }

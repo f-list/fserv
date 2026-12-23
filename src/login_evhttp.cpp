@@ -68,7 +68,13 @@ void LoginEvHTTPClient::processLogin(LoginRequest* request) {
     httpRequest->postField("client", request->clientName);
     httpRequest->postField("client_version", request->clientVersion);
     httpRequest->codeCallback(LoginEvHTTPClient::responseCallback);
-    HTTPClient::addRequest(httpRequest);
+    if (!HTTPClient::addRequest(httpRequest)) {
+        delete httpRequest;
+        LoginReply* failed = new LoginReply;
+        failed->connection = request->connection;
+        failed->success = false;
+        addReply(failed);
+    }
 }
 
 void LoginEvHTTPClient::processQueue(struct ev_loop* loop, ev_async* w, int revents) {
@@ -99,8 +105,8 @@ void* LoginEvHTTPClient::runThread(void* param) {
 
     //Cleanup
     login_async.store(nullptr, std::memory_order_release);
-    delete async;
     ev_async_stop(loop, async);
+    delete async;
 
     login_loop.store(nullptr, std::memory_order_release);
     ev_loop_destroy(loop);
