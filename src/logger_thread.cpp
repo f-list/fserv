@@ -301,6 +301,10 @@ bool ChatLogThread::addLogEntry(LogEntry* newEntry) {
     struct timespec abs_time{};
     clock_gettime(CLOCK_REALTIME, &abs_time);
     abs_time.tv_nsec += LOGGER_MUTEX_TIMEOUT;
+    if (abs_time.tv_nsec >= 1000000000L) {
+        abs_time.tv_nsec -= 1000000000L;
+        ++abs_time.tv_sec;
+    }
     if (MUT_TIMEDLOCK(requestMutex, abs_time)) {
         DLOG(INFO) << "Failed to get lock to add queue entry.";
         return false;

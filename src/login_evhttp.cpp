@@ -156,6 +156,10 @@ bool LoginEvHTTPClient::addRequest(LoginRequest* newRequest) {
     struct timespec abs_time;
     clock_gettime(CLOCK_REALTIME, &abs_time);
     abs_time.tv_nsec += LOGIN_MUTEX_TIMEOUT;
+    if (abs_time.tv_nsec >= 1000000000L) {
+        abs_time.tv_nsec -= 1000000000L;
+        ++abs_time.tv_sec;
+    }
     if (MUT_TIMEDLOCK(requestMutex, abs_time))
         return false;
     if (requestQueue.size() >= maxLoginSlots) {
