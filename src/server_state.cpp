@@ -33,6 +33,7 @@
 #include "sha1.hpp"
 
 #include <string>
+#include <sys/stat.h>
 #include <iostream>
 #include <fstream>
 
@@ -53,15 +54,41 @@ long ServerState::maxUserCount = 0;
 long ServerState::channelSeed = 0;
 
 bool ServerState::fsaveFile(const char* name, string& contents) {
+    // ^ Write then rename: a crash mid-save would otherwise leave a cut-off file that loads as empty.
+    // ! Resolve links first, or the rename replaces the link and the real file stops updating.
+    string target(name);
+    if (char* resolved = realpath(name, nullptr)) {
+        target = resolved;
+        free(resolved);
+    }
+
+    const string temp = target + ".tmp";
+    struct stat info;
+    const bool dangling = lstat(target.c_str(), &info) == 0 && S_ISLNK(info.st_mode);
     std::ofstream file;
-    file.open(name, std::ios::trunc);
+    if (!dangling)
+        file.open(temp.c_str(), std::ios::trunc);
     if (file.is_open()) {
         file << contents;
-    } else {
-        LOG(WARNING) << "Failed to open file " << name << " for writing.";
+        file.close();
+        if (file.fail()) {
+            LOG(ERROR) << "Failed to save " << name << ". The previous version was kept.";
+            unlink(temp.c_str());
+            return false;
+        }
+        if (rename(temp.c_str(), target.c_str()) == 0)
+            return true;
+        unlink(temp.c_str());
+    }
+
+    // * Bind-mounted files can't be renamed over, and the directory may be read-only.
+    std::ofstream direct(target.c_str(), std::ios::trunc);
+    direct << contents;
+    direct.close();
+    if (direct.fail()) {
+        LOG(ERROR) << "Failed to save " << name << ".";
         return false;
     }
-    file.close();
     return true;
 }
 
