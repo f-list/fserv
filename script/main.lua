@@ -405,6 +405,10 @@ function(con, args)
         return const.FERR_BAD_SYNTAX
     end
 
+    if #args.channel > const.MAX_TITLE_LEN then
+        u.sendError(con, 67, "Channel titles may not exceed " .. const.MAX_TITLE_LEN .. " characters in length.")
+        return const.FERR_OK
+    end
     local title = s.escapeHTML(args.channel)
     if #title > const.MAX_TITLE_LEN then
         u.sendError(con, 67, "Channel titles may not exceed " .. const.MAX_TITLE_LEN .. " characters in length.")

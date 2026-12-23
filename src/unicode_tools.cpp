@@ -32,9 +32,18 @@
 
 std::string UnicodeTools::escapeHTML(std::string& input) {
     icu::UnicodeString ustr(input.c_str());
-    ustr.findAndReplace("&", "&amp;");
-    ustr.findAndReplace("<", "&lt;");
-    ustr.findAndReplace(">", "&gt;");
+    // * The ICU round trip replaces invalid UTF-8, which jansson would refuse.
+    string utf8;
+    ustr.toUTF8String(utf8);
     string out;
-    return ustr.toUTF8String(out);
+    out.reserve(utf8.length() + 16);
+    for (char ch : utf8) {
+        switch (ch) {
+            case '&': out += "&amp;"; break;
+            case '<': out += "&lt;"; break;
+            case '>': out += "&gt;"; break;
+            default: out += ch;
+        }
+    }
+    return out;
 }
