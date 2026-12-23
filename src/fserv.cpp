@@ -59,7 +59,11 @@ int main(int argc, char* argv[]) {
     setup_signals();
     struct rlimit fdlimit;
     getrlimit(RLIMIT_NOFILE, &fdlimit);
-    if (fdlimit.rlim_max < desiredlimit) {
+    if (fdlimit.rlim_max >= desiredlimit && fdlimit.rlim_cur < fdlimit.rlim_max) {
+        fdlimit.rlim_cur = fdlimit.rlim_max;
+        if (setrlimit(RLIMIT_NOFILE, &fdlimit) != 0)
+            LOG(WARNING) << "Call to raise the limit for open files failed.";
+    } else if (fdlimit.rlim_max < desiredlimit) {
         LOG(WARNING) << "File limit was below the desired value of " << desiredlimit << ". Current: "
                      << fdlimit.rlim_cur << " Max: " << fdlimit.rlim_max;
         fdlimit.rlim_cur = desiredlimit;
