@@ -202,7 +202,7 @@ namespace Websocket {
             payload_length = lengthhint;
         }
 
-        if (payload_length > wsMaximumClientFrameSize)
+        if (payload_length > wsMaximumClientFrameSize || (opcode != wsOpcodeText && lengthhint > wsSingleByteLength))
             return WS_RESULT_ERROR;
 
         uint64_t totallen = (masked ? wsMaskingKeySize : 0) + payload_length;
