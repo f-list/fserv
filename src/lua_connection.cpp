@@ -140,7 +140,7 @@ int LuaConnection::getByAccount(lua_State* L) {
 
     lua_newtable(L);
     int n = 1;
-    const conptrmap_t cons = ServerState::getConnections();
+    const conptrmap_t& cons = ServerState::getConnections();
     for (conptrmap_t::const_iterator i = cons.begin(); i != cons.end(); ++i) {
         if (i->second->accountID == con->accountID) {
             lua_pushlightuserdata(L, i->second.get());
@@ -164,7 +164,7 @@ int LuaConnection::getByAccountID(lua_State* L) {
 
     lua_newtable(L);
     int n = 1;
-    const conptrmap_t cons = ServerState::getConnections();
+    const conptrmap_t& cons = ServerState::getConnections();
     for (conptrmap_t::const_iterator i = cons.begin(); i != cons.end(); ++i) {
         if (i->second->accountID == accountid) {
             lua_pushlightuserdata(L, i->second.get());

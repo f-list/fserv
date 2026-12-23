@@ -181,7 +181,7 @@ int LuaChat::broadcast(lua_State* L) {
     json_decref(json);
     lua_pop(L, 2);
     MessagePtr outMessage(MessageBuffer::fromString(message));
-    const conptrmap_t conmap = ServerState::getConnections();
+    const conptrmap_t& conmap = ServerState::getConnections();
     for (conptrmap_t::const_iterator i = conmap.begin(); i != conmap.end(); ++i) {
         ((*i).second)->send(outMessage);
     }
@@ -198,7 +198,7 @@ int LuaChat::broadcastRaw(lua_State* L) {
     string message = luaL_checkstring(L, 1);
     lua_pop(L, 1);
     MessagePtr outMessage(MessageBuffer::fromString(message));
-    const conptrmap_t conmap = ServerState::getConnections();
+    const conptrmap_t& conmap = ServerState::getConnections();
     for (conptrmap_t::const_iterator i = conmap.begin(); i != conmap.end(); ++i) {
         ((*i).second)->send(outMessage);
     }

@@ -275,14 +275,6 @@ FReturnCode NativeCommand::SearchCommand(intrusive_ptr< ConnectionInstance >& co
     else
         con->timers[FKSstring] = time;
 
-    typedef unordered_set<ConnectionPtr> clist_t;
-    clist_t tosearch;
-    const conptrmap_t cons = ServerState::getConnections();
-    for (conptrmap_t::const_iterator i = cons.begin(); i != cons.end(); ++i) {
-        if ((i->second != con) && (i->second->kinkList.size() != 0) && (i->second->status == "online" || i->second->status == "looking"))
-            tosearch.insert(i->second);
-    }
-
     json_t* rootnode = json_loads(payload.c_str(), 0, 0);
     if (!rootnode)
         return FERR_BAD_SYNTAX;
@@ -295,6 +287,14 @@ FReturnCode NativeCommand::SearchCommand(intrusive_ptr< ConnectionInstance >& co
     if (json_array_size(kinksnode) > 5) {
         json_decref(rootnode);
         return FERR_TOO_MANY_SEARCH_TERMS;
+    }
+
+    typedef unordered_set<ConnectionPtr> clist_t;
+    clist_t tosearch;
+    const conptrmap_t& cons = ServerState::getConnections();
+    for (conptrmap_t::const_iterator i = cons.begin(); i != cons.end(); ++i) {
+        if ((i->second != con) && (i->second->kinkList.size() != 0) && (i->second->status == "online" || i->second->status == "looking"))
+            tosearch.insert(i->second);
     }
 
     json_t* gendersnode = json_object_get(rootnode, "genders");
