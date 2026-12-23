@@ -136,8 +136,8 @@ void Server::connectionReadCallback(struct ev_loop* loop, ev_io* w, int revents)
 
             string message;
             WebSocketResult ret = WS_RESULT_ERROR;
-            int repeat = 10;
-            while (--repeat && con->readBuffer.size()) {
+            // * One recv() is at most 8kB, so this is bounded without a frame cap.
+            while (con->readBuffer.size() && !con->closed && !con->delayClose) {
                 switch (con->protocol) {
                     case PROTOCOL_HYBI:
                         ret = Websocket::Hybi::receive(con.get(), con->readBuffer, message);
@@ -146,8 +146,10 @@ void Server::connectionReadCallback(struct ev_loop* loop, ev_io* w, int revents)
                         break;
                 }
 
-                if (ret == WS_RESULT_INCOMPLETE || ret == WS_RESULT_PING_PONG)
+                if (ret == WS_RESULT_INCOMPLETE)
                     return;
+                else if (ret == WS_RESULT_PING_PONG)
+                    continue;
                 else if (ret == WS_RESULT_ERROR || ret == WS_RESULT_CLOSE) {
                     //DLOG(INFO) << "Closing connection because it requested a WS close or caused a WS error.";
                     prepareShutdownConnection(con.get());
