@@ -446,7 +446,7 @@ void Server::rtbCallback(struct ev_loop* loop, ev_io* w, int revents) {
     if (mac != hash) {
         char ntopbuf[INET_ADDRSTRLEN];
         inet_ntop(AF_INET, &(client_addr.sin_addr), &ntopbuf[0], INET_ADDRSTRLEN);
-        LOG(INFO) << "Message hash failed from " << &ntopbuf[0] << " message: " << &buffer[0] << " expected: " << hash;
+        LOG(INFO) << "Message hash failed from " << &ntopbuf[0] << " message: " << &buffer[0];
         return;
     }
     string message = payload.substr(3);

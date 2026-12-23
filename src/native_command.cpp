@@ -150,8 +150,6 @@ FReturnCode NativeCommand::DebugCommand(ConnectionPtr& con, string& payload) {
 }
 
 FReturnCode NativeCommand::IdentCommand(ConnectionPtr& con, string& payload) {
-    LOG(INFO) << "Ident command with payload: " << payload;
-
     if (con->identified || con->authStarted)
         return FERR_ALREADY_IDENT;
 
@@ -205,6 +203,7 @@ FReturnCode NativeCommand::IdentCommand(ConnectionPtr& con, string& payload) {
         return FERR_UNKNOWN_AUTH_METHOD;
     }
 
+    LOG(INFO) << "Ident command from account: " << request->account << " character: " << request->characterName;
     if (!LoginEvHTTPClient::addRequest(request)) {
         json_decref(topnode);
         delete request;
