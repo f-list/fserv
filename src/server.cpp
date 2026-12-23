@@ -45,6 +45,7 @@
 #include "md5.hpp"
 
 #include <time.h>
+#include <netinet/tcp.h>
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
@@ -78,7 +79,8 @@ unsigned long long Server::statStartTime = 0;
 
 // 15 seconds
 #define BIND_RETRY_TIMEOUT 15000000
-#define MAX_WAITING_FOR_ACCEPT 20
+#define MAX_WAITING_FOR_ACCEPT 1024
+#define MAX_ACCEPTS_PER_WAKE 64
 #define CONNECTION_TIMEOUT_PERIOD 120.
 #define CONNECTION_TIMEOUT_PERIOD_IDENT 30.
 #define CONNECTION_PING_TIME CONNECTION_TIMEOUT_PERIOD/4.
@@ -380,9 +382,20 @@ void Server::listenCallback(struct ev_loop* loop, ev_io* w, int revents) {
 
     //DLOG(INFO) << "Listen callback.";
 
-    int socklen = sizeof(client_addr);
-    int newfd = accept(w->fd, (sockaddr*) &client_addr, (socklen_t*) &socklen);
-    if (newfd > 0) {
+    for (int accepted = 0; accepted < MAX_ACCEPTS_PER_WAKE; ++accepted) {
+        int socklen = sizeof(client_addr);
+        int newfd = accept(w->fd, (sockaddr*) &client_addr, (socklen_t*) &socklen);
+        if (newfd < 0) {
+            // ! The listener is level-triggered: out of fds it would spin at 100% CPU.
+            if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) {
+                LOG(ERROR) << "Can not accept connections: " << strerror(errno) << ". Retrying in a second.";
+                ev_io_stop(loop, w);
+                ev_once(loop, -1, 0, 1., [](int, void* arg) { ev_io_start(server_loop, static_cast<ev_io*>(arg)); }, w);
+            }
+            return;
+        }
+        int nodelay = 1;
+        setsockopt(newfd, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
         ++statAcceptedConnections;
         {
             char ntopbuf[INET_ADDRSTRLEN];
@@ -395,6 +408,7 @@ void Server::listenCallback(struct ev_loop* loop, ev_io* w, int revents) {
         memcpy(&(newcon->clientAddress), &client_addr, sizeof(client_addr));
 
         newcon->loop = loop;
+        newcon->lastActivity = ev_now(loop);
 
         ev_timer* ping = new ev_timer;
         ev_timer_init(ping, Server::pingCallback, CONNECTION_PING_TIME, CONNECTION_PING_TIME);
