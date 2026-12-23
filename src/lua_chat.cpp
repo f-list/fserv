@@ -372,48 +372,22 @@ int LuaChat::sendUserList(lua_State* L) {
     int split = luaL_checkinteger(L, 3);
     lua_pop(L, 3);
 
-    conptrmap_t cons = ServerState::getConnections();
+    const conptrmap_t& cons = ServerState::getConnections();
     int n = 0;
-    json_t* rootnode = json_object();
-    json_t* arraynode = json_array();
-    for (conptrmap_t::const_iterator i = cons.begin(); i != cons.end(); ++i) {
-        json_t* cha = json_array();
-        json_array_append_new(cha,
-                              json_string_nocheck(i->second->characterName.c_str())
-        );
-        json_array_append_new(cha,
-                              json_string_nocheck(i->second->gender.c_str())
-        );
-        json_array_append_new(cha,
-                              json_string_nocheck(i->second->status.c_str())
-        );
-        json_t* status = json_string(i->second->statusMessage.c_str());
-        if (!status)
-            status = json_string_nocheck("");
-        json_array_append_new(cha, status);
-
-        json_array_append_new(arraynode, cha);
+    const string head = prefix + "{\"characters\":[";
+    string frame = head;
+    for (auto i = cons.begin(); i != cons.end(); ++i) {
+        if (frame.size() != head.size())
+            frame += ',';
+        frame += i->second->lisEntry();
         if ((++n % split) == 0) {
-            json_object_set_new_nocheck(rootnode, "characters", arraynode);
-            string s = prefix;
-            const char* message = json_dumps(rootnode, JSON_COMPACT);
-            s += message;
-            MessagePtr outMessage(MessageBuffer::fromString(s));
-            con->send(outMessage);
-            free((void*) message);
-            json_decref(rootnode);
-            arraynode = json_array();
-            rootnode = json_object();
+            frame += "]}";
+            con->send(MessageBuffer::fromString(frame));
+            frame = head;
         }
     }
-    json_object_set_new_nocheck(rootnode, "characters", arraynode);
-    string s = prefix;
-    const char* message = json_dumps(rootnode, JSON_COMPACT);
-    s += message;
-    MessagePtr outMessage(MessageBuffer::fromString(s));
-    con->send(outMessage);
-    free((void*) message);
-    json_decref(rootnode);
+    frame += "]}";
+    con->send(MessageBuffer::fromString(frame));
     return 0;
 }
 

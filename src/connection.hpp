@@ -63,6 +63,8 @@ public:
     ~ConnectionInstance();
 
     bool send(MessagePtr message);
+    const string& lisEntry();
+    void invalidateLis() { lisCache.clear(); }
     bool sendRaw(string& message);
     void sendError(int error);
     void sendError(int error, string message);
@@ -131,6 +133,7 @@ public:
     string readBuffer;
     messagelist_t writeQueue;
     size_t writePosition;
+    string lisCache;
 
     //Timers
     timermap_t timers;

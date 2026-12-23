@@ -1924,7 +1924,7 @@ function(con, args)
     end
     u.send(con, "ADL", { array_ops = s.getOpList() })
 
-    s.sendUserList(con, "LIS", 100)
+    s.sendUserList(con, "LIS", 500)
 
     s.logMessage("connect", con, nil, nil, nil)
     s.broadcast("NLN", { identity = name, status = "online", gender = u.getGender(con) })

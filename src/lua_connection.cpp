@@ -375,6 +375,7 @@ int LuaConnection::setIdent(lua_State* L) {
     } else {
         con->identified = true;
         con->characterName = name;
+        con->invalidateLis();
         con->characterNameLower = lowername;
         ServerState::addConnection(lowername, con);
         ServerState::removedUnidentified(con);
@@ -769,6 +770,7 @@ int LuaConnection::setGender(lua_State* L) {
     lua_pop(L, 2);
 
     con->gender = gender;
+    con->invalidateLis();
     return 0;
 }
 
@@ -906,6 +908,7 @@ int LuaConnection::setStatus(lua_State* L) {
     con->status = status;
     if (setmessage)
         con->statusMessage = statusmessage;
+    con->invalidateLis();
 
     return 0;
 }

@@ -81,6 +81,22 @@ bool ConnectionInstance::send(MessagePtr message) {
     return true;
 }
 
+const string& ConnectionInstance::lisEntry() {
+    if (lisCache.empty()) {
+        json_t* cha = json_array();
+        json_array_append_new(cha, json_string_nocheck(characterName.c_str()));
+        json_array_append_new(cha, json_string_nocheck(gender.c_str()));
+        json_array_append_new(cha, json_string_nocheck(status.c_str()));
+        json_t* st = json_string(statusMessage.c_str());
+        json_array_append_new(cha, st ? st : json_string_nocheck(""));
+        char* str = json_dumps(cha, JSON_COMPACT);
+        lisCache = str;
+        free(str);
+        json_decref(cha);
+    }
+    return lisCache;
+}
+
 bool ConnectionInstance::sendRaw(string& message) {
     if (closed)
         return false;
