@@ -119,6 +119,7 @@ void Server::connectionReadCallback(struct ev_loop* loop, ev_io* w, int revents)
                          << "kB and is being closed.";
             prepareShutdownConnection(con.get());
             close(w->fd);
+            return;
         }
         char recvbuffer[8192];
         bzero(&recvbuffer[0], sizeof(recvbuffer));
@@ -316,6 +317,7 @@ void Server::handshakeCallback(struct ev_loop* loop, ev_io* w, int revents) {
                          << "kB and is being closed.";
             prepareShutdownConnection(con.get());
             close(w->fd);
+            return;
         }
         char recvbuffer[8192];
         bzero(&recvbuffer[0], sizeof(recvbuffer));
