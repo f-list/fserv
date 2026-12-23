@@ -73,9 +73,10 @@ Channel::~Channel() {
 }
 
 void Channel::sendToAll(string& message) {
+    const bool lazy = message.compare(0, 4, "JCH ") == 0 || message.compare(0, 4, "LCH ") == 0;
     MessagePtr outMessage(MessageBuffer::fromString(message));
     for (chconlist_t::iterator i = participants.begin(); i != participants.end(); ++i) {
-        (*i)->send(outMessage);
+        (*i)->send(outMessage, lazy);
     }
 }
 

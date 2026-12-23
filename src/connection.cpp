@@ -34,7 +34,7 @@
 #include "lua_constants.hpp"
 #include "channel.hpp"
 
-#define MAX_SEND_QUEUE_ITEMS 150
+#define MAX_SEND_QUEUE_BYTES (8 * 1024 * 1024)
 // This sets the size at which long messages are split into multiple pieces.
 // No more than this amount will ever be sent to a single send() call at once.
 #define MAX_SEND_QUEUE_ITEM_SIZE 8192
@@ -54,6 +54,10 @@ delayClose(false),
 status("online"),
 gender("None"),
 writePosition(0),
+queuedBytes(0),
+urgentQueued(false),
+lazyQueued(false),
+writeArmed(false),
 loop(0),
 pingEvent(0),
 timerEvent(0),
@@ -72,12 +76,18 @@ ConnectionInstance::~ConnectionInstance() {
     }
 }
 
-bool ConnectionInstance::send(MessagePtr message) {
-    if (closed || writeQueue.size() > MAX_SEND_QUEUE_ITEMS)
+bool ConnectionInstance::send(MessagePtr message, bool lazy) {
+    if (closed || (delayClose && queuedBytes > MAX_SEND_QUEUE_BYTES))
         return false;
 
     writeQueue.push_back(message);
-    ev_io_start(loop, writeEvent);
+    queuedBytes += message->length();
+    if (queuedBytes > MAX_SEND_QUEUE_BYTES && !delayClose) {
+        LOG(WARNING) << "Closing slow consumer " << characterName;
+        setDelayClose();
+        return false;
+    }
+    Server::scheduleFlush(this, lazy);
     return true;
 }
 
@@ -98,7 +108,7 @@ const string& ConnectionInstance::lisEntry() {
 }
 
 bool ConnectionInstance::sendRaw(string& message) {
-    if (closed)
+    if (closed || queuedBytes > MAX_SEND_QUEUE_BYTES)
         return false;
 
     MessageBuffer* buffer = new MessageBuffer();
@@ -106,7 +116,8 @@ bool ConnectionInstance::sendRaw(string& message) {
     buffer->set(message.data(), message.length());
 
     writeQueue.push_back(outMessage);
-    ev_io_start(loop, writeEvent);
+    queuedBytes += outMessage->length();
+    Server::scheduleFlush(this, false);
     return true;
 }
 

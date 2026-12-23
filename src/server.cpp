@@ -45,6 +45,7 @@
 #include "md5.hpp"
 
 #include <time.h>
+#include <sys/uio.h>
 #include <netinet/tcp.h>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -219,26 +220,105 @@ void Server::connectionWriteCallback(struct ev_loop* loop, ev_io* w, int revents
         prepareShutdownConnection(con.get());
         close(w->fd);
     } else if (revents & EV_WRITE) {
-        while (con->writeQueue.size()) {
-            MessagePtr outMessage = con->writeQueue.front();
-            int len = outMessage->length() - con->writePosition;
-            int sent = send(w->fd, outMessage->buffer() + con->writePosition, len, 0);
-            if (sent < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-                return;
-            } else if (sent <= 0) {
-                prepareShutdownConnection(con.get());
-                close(w->fd);
-                return;
-            } else if (sent != len) {
-                // We've properly filled the buffer, come back later.
-                con->writePosition += sent;
-                return;
-            } else {
-                con->writeQueue.pop_front();
-                con->writePosition = 0;
-            }
+        flushConnection(con.get());
+    }
+}
+
+static std::vector<ConnectionPtr> urgentFlush;
+static std::deque<ConnectionPtr> lazyFlush;
+static ev_timer lazyTimer;
+#define PRESENCE_DELAY 0.05
+
+void Server::scheduleFlush(ConnectionInstance* con, bool lazy) {
+    if (con->writeArmed)
+        return;
+    if (lazy) {
+        if (con->lazyQueued || con->urgentQueued)
+            return;
+        con->lazyQueued = true;
+        lazyFlush.push_back(ConnectionPtr(con));
+        if (!ev_is_active(&lazyTimer)) {
+            ev_timer_init(&lazyTimer, Server::lazyFlushCallback, PRESENCE_DELAY, 0.);
+            ev_timer_start(server_loop, &lazyTimer);
         }
-        ev_io_stop(loop, w);
+    } else if (!con->urgentQueued) {
+        con->urgentQueued = true;
+        urgentFlush.push_back(ConnectionPtr(con));
+    }
+}
+
+void Server::flushList(std::vector<ConnectionPtr>& list) {
+    // ! A failed write runs pre_disconnect, which queues more sends, so swap until dry.
+    std::vector<ConnectionPtr> work;
+    while (!list.empty()) {
+        work.clear();
+        work.swap(list);
+        for (auto& con : work) {
+            con->urgentQueued = false;
+            if (!con->closed && !con->writeArmed && !con->writeQueue.empty())
+                flushConnection(con.get());
+        }
+    }
+}
+
+// ! Bounded per wake so a server-wide flush can't hold up chat messages.
+#define LAZY_FLUSH_BATCH 256
+void Server::lazyFlushCallback(struct ev_loop* loop, ev_timer* w, int revents) {
+    for (int n = 0; n < LAZY_FLUSH_BATCH && !lazyFlush.empty(); ++n) {
+        ConnectionPtr con = lazyFlush.front();
+        lazyFlush.pop_front();
+        con->lazyQueued = false;
+        if (!con->closed && !con->writeArmed && !con->writeQueue.empty())
+            flushConnection(con.get());
+    }
+    if (!lazyFlush.empty()) {
+        // ! A send during the flush may have restarted the timer, and starting an active timer does nothing.
+        ev_timer_stop(server_loop, &lazyTimer);
+        ev_timer_set(&lazyTimer, 0.0001, 0.);
+        ev_timer_start(server_loop, &lazyTimer);
+    }
+}
+
+void Server::flushConnection(ConnectionInstance* con) {
+    int fd = con->writeEvent->fd;
+    while (!con->writeQueue.empty()) {
+        struct iovec iov[64];
+        int n = 0;
+        size_t want = 0;
+        for (auto i = con->writeQueue.begin(); i != con->writeQueue.end() && n < 64; ++i, ++n) {
+            size_t off = n == 0 ? con->writePosition : 0;
+            iov[n].iov_base = (void*) ((*i)->buffer() + off);
+            iov[n].iov_len = (*i)->length() - off;
+            want += iov[n].iov_len;
+        }
+        ssize_t sent = writev(fd, iov, n);
+        if (sent <= 0 && !(sent < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))) {
+            prepareShutdownConnection(con);
+            close(fd);
+            return;
+        }
+        size_t left = sent < 0 ? 0 : sent;
+        bool full = left == want;
+        while (left) {
+            size_t rem = con->writeQueue.front()->length() - con->writePosition;
+            if (left < rem) {
+                con->writePosition += left;
+                break;
+            }
+            left -= rem;
+            con->queuedBytes -= con->writeQueue.front()->length();
+            con->writeQueue.pop_front();
+            con->writePosition = 0;
+        }
+        if (!full) {
+            con->writeArmed = true;
+            ev_io_start(server_loop, con->writeEvent);
+            return;
+        }
+    }
+    if (con->writeArmed) {
+        con->writeArmed = false;
+        ev_io_stop(server_loop, con->writeEvent);
     }
 }
 
@@ -494,13 +574,14 @@ void Server::idleTasksCallback(struct ev_loop* loop, ev_timer* w, int revents) {
 
 void Server::prepareCallback(struct ev_loop* loop, ev_prepare* w, int revents) {
     luaInTimeout = false;
+    flushList(urgentFlush);
 }
 
 void Server::pingCallback(struct ev_loop* loop, ev_timer* w, int revents) {
     static string ping_command("PIN");
+    static MessagePtr ping(MessageBuffer::fromString(ping_command));
     ConnectionPtr con(static_cast<ConnectionInstance*> (w->data));
-    MessagePtr outMessage(MessageBuffer::fromString(ping_command));
-    con->send(outMessage);
+    con->send(ping, true);
     ev_timer_again(server_loop, w);
 }
 

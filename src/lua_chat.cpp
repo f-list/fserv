@@ -183,7 +183,7 @@ int LuaChat::broadcast(lua_State* L) {
     MessagePtr outMessage(MessageBuffer::fromString(message));
     const conptrmap_t& conmap = ServerState::getConnections();
     for (conptrmap_t::const_iterator i = conmap.begin(); i != conmap.end(); ++i) {
-        ((*i).second)->send(outMessage);
+        ((*i).second)->send(outMessage, true);
     }
     return 0;
 }
@@ -200,7 +200,7 @@ int LuaChat::broadcastRaw(lua_State* L) {
     MessagePtr outMessage(MessageBuffer::fromString(message));
     const conptrmap_t& conmap = ServerState::getConnections();
     for (conptrmap_t::const_iterator i = conmap.begin(); i != conmap.end(); ++i) {
-        ((*i).second)->send(outMessage);
+        ((*i).second)->send(outMessage, true);
     }
     return 0;
 }

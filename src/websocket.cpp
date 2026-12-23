@@ -241,7 +241,8 @@ namespace Websocket {
     }
 
     void Hybi::sendMessage(unsigned int opcode, string& input, string& output) {
-        std::vector<unsigned char> frame;
+        string frame;
+        frame.reserve(input.length() + 10);
         unsigned int length = input.length();
 
         frame.push_back(0x80 | opcode);
@@ -259,9 +260,8 @@ namespace Websocket {
                 frame.push_back(length_piece);
             }
         }
-        frame.insert(frame.end(), input.data(), input.data() + length);
-        string tmp(frame.begin(), frame.end());
-        output.swap(tmp);
+        frame.append(input);
+        output.swap(frame);
     }
 
     void Hybi::sendText(string& input, string& output) {

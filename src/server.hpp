@@ -51,6 +51,7 @@ public:
     static void runTesting();
 
     static void sendWakeup();
+    static void scheduleFlush(ConnectionInstance* con, bool lazy);
     static void sendHTTPWakeup();
     static FReturnCode loadLuaIntoState(lua_State* tL, string& output, bool testing);
     static FReturnCode reloadLuaState(string& output);
@@ -74,6 +75,9 @@ public:
     static void loggerStop();
 
 private:
+    static void flushConnection(ConnectionInstance* con);
+    static void flushList(std::vector<boost::intrusive_ptr<ConnectionInstance> >& list);
+    static void lazyFlushCallback(struct ev_loop* loop, ev_timer* w, int revents);
 
     Server() { }
 
