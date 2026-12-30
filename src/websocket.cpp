@@ -105,7 +105,7 @@ namespace Websocket {
                 ret = PROTOCOL_BAD;
             }
             output = outbuffer;
-        } catch (std::exception e) {
+        } catch (std::exception& e) {
             LOG(WARNING) << "Exception occurred in websocket accept. e.what: " << e.what();
             ret = PROTOCOL_BAD;
         } catch (...) {
