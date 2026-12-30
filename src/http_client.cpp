@@ -32,6 +32,8 @@
 using std::stringstream;
 
 #define HTTP_MUTEX_TIMEOUT 250000000
+// ! curl's timeout runs while a request waits for a free connection, so extra requests have to wait in requestQueue.
+#define HTTP_MAX_ACTIVE 30
 
 #define LMOA(x) x.load(std::memory_order_acquire)
 
@@ -43,6 +45,7 @@ std::atomic<struct ev_loop*> HTTPClient::loop(nullptr);
 ev_timer* HTTPClient::timer = nullptr;
 std::atomic<ev_async*> HTTPClient::async(nullptr);
 CURLM* HTTPClient::multiHandle = nullptr;
+int HTTPClient::activeRequests = 0;
 std::atomic<CURL*> HTTPClient::escapeHandle(nullptr);
 std::atomic<bool> HTTPClient::doRun(true);
 
@@ -125,6 +128,7 @@ void HTTPClient::checkForFinishedRequests() {
         if (message->msg == CURLMSG_DONE) {
             easy = message->easy_handle;
             curl_multi_remove_handle(multiHandle, easy);
+            --activeRequests;
             CURLcode res = message->data.result;
             HTTPRequest* request = NULL;
             curl_easy_getinfo(easy, CURLINFO_PRIVATE, &request);
@@ -134,6 +138,7 @@ void HTTPClient::checkForFinishedRequests() {
             curl_easy_cleanup(easy);
         }
     }
+    startQueuedRequests();
 }
 
 void HTTPClient::processResponseDone(HTTPRequest* request, CURLcode result) {
@@ -166,12 +171,11 @@ void HTTPClient::timeoutCallback(struct ev_loop* loop, ev_timer* w, int events) 
 int HTTPClient::curlTimerCallback(CURLM* multi, long timeoutMS, void* userp) {
     DLOG(INFO) << "CURL timer callback with timeout of: " << timeoutMS << "ms.";
     ev_timer_stop(LMOA(loop), timer);
-    if (timeoutMS > 0) {
+    // ! curl can't be called from inside its own callback, so 0 has to go through the timer too. -1 means no timer.
+    if (timeoutMS >= 0) {
         double timeout = timeoutMS / 1000.0;
         ev_timer_set(timer, timeout, 0.);
         ev_timer_start(LMOA(loop), timer);
-    } else {
-        timeoutCallback(LMOA(loop), timer, 0);
     }
     return 0;
 }
@@ -210,6 +214,16 @@ void HTTPClient::processRequest(HTTPRequest* request) {
         delete request;
         return;
     }
+    ++activeRequests;
+}
+
+void HTTPClient::startQueuedRequests() {
+    while (activeRequests < HTTP_MAX_ACTIVE) {
+        HTTPRequest* request = getRequest();
+        if (request == nullptr)
+            return;
+        processRequest(request);
+    }
 }
 
 void HTTPClient::processQueue(struct ev_loop* loop, ev_async* w, int events) {
@@ -219,11 +233,7 @@ void HTTPClient::processQueue(struct ev_loop* loop, ev_async* w, int events) {
         return;
     }
 
-    HTTPRequest* request = getRequest();
-    while (request != nullptr) {
-        processRequest(request);
-        request = getRequest();
-    }
+    startQueuedRequests();
 }
 
 size_t HTTPClient::curlWriteCallback(void* data, size_t size, size_t count, HTTPRequest* request) {

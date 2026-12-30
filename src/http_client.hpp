@@ -287,6 +287,8 @@ private:
 
     static void processRequest(HTTPRequest* request);
 
+    static void startQueuedRequests();
+
     static void processResponseDone(HTTPRequest* request, CURLcode result);
 
     static void checkForFinishedRequests();
@@ -314,6 +316,7 @@ private:
     static pthread_mutex_t replyMutex;
 
     static CURLM* multiHandle;
+    static int activeRequests;
     static std::atomic<CURL*> escapeHandle;
     static std::atomic<struct ev_loop*> loop;
     static ev_timer* timer;
