@@ -122,8 +122,16 @@ public:
     }
 
     void setIO(struct ev_loop* _loop, ev_io* _io) {
+        if (ioEvent) {
+            LOG(ERROR) << "Setting IO on request that already has IO.";
+            return;
+        }
         loop = _loop;
         ioEvent = _io;
+    }
+
+    bool hasIO() const {
+        return ioEvent != nullptr;
     }
 
     void stopIO() {
@@ -136,6 +144,10 @@ public:
     }
 
     void setIOWant(int socket, int what) {
+        if (!ioEvent) {
+            LOG(ERROR) << "Callback on socket without IO.";
+            return;
+        }
         ev_io_stop(loop, ioEvent);
         ev_io_set(ioEvent, socket, what);
         ev_io_start(loop, ioEvent);

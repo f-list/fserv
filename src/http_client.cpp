@@ -84,14 +84,19 @@ int HTTPClient::curlSocketCallback(CURL* easy, curl_socket_t socket, int what, H
         int ev_want = (what & CURL_POLL_IN ? EV_READ : 0) | (what & CURL_POLL_OUT ? EV_WRITE : 0);
         if (!request) {
             curl_easy_getinfo(easy, CURLINFO_PRIVATE, &request);
+            curl_multi_assign(multiHandle, socket, request);
+        }
+        if (!request) {
+            LOG(ERROR) << "Curl socket callback with no request attached.";
+            return 0;
+        }
+        if (!request->hasIO()) {
             ev_io* io = new ev_io;
             io->data = request;
             request->setIO(LMOA(loop), io);
             ev_io_init(io, HTTPClient::readwriteCallback, socket, ev_want);
             ev_io_start(LMOA(loop), io);
-            curl_multi_assign(multiHandle, socket, request);
         } else {
-            curl_multi_assign(multiHandle, socket, request);
             request->setIOWant(socket, ev_want);
         }
     }
