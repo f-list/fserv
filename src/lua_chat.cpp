@@ -382,12 +382,12 @@ int LuaChat::sendUserList(lua_State* L) {
         frame += i->second->lisEntry();
         if ((++n % split) == 0) {
             frame += "]}";
-            con->send(MessageBuffer::fromString(frame));
+            con->sendExempt(MessageBuffer::fromString(frame));
             frame = head;
         }
     }
     frame += "]}";
-    con->send(MessageBuffer::fromString(frame));
+    con->sendExempt(MessageBuffer::fromString(frame));
     return 0;
 }
 

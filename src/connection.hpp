@@ -65,6 +65,8 @@ public:
     bool send(MessagePtr message, bool lazy = false);
     const string& lisEntry();
     void invalidateLis() { lisCache.clear(); }
+    bool sendExempt(MessagePtr message);
+    bool sendQueueFull() const;
     bool sendRaw(string& message);
     void sendError(int error);
     void sendError(int error, string message);
@@ -134,6 +136,7 @@ public:
     messagelist_t writeQueue;
     size_t writePosition;
     size_t queuedBytes;
+    size_t exemptBytes;
     bool urgentQueued;
     bool lazyQueued;
     bool writeArmed;

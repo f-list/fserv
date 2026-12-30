@@ -55,6 +55,7 @@ status("online"),
 gender("None"),
 writePosition(0),
 queuedBytes(0),
+exemptBytes(0),
 urgentQueued(false),
 lazyQueued(false),
 writeArmed(false),
@@ -77,18 +78,28 @@ ConnectionInstance::~ConnectionInstance() {
 }
 
 bool ConnectionInstance::send(MessagePtr message, bool lazy) {
-    if (closed || (delayClose && queuedBytes > MAX_SEND_QUEUE_BYTES))
+    if (closed || (delayClose && sendQueueFull()))
         return false;
 
     writeQueue.push_back(message);
     queuedBytes += message->length();
-    if (queuedBytes > MAX_SEND_QUEUE_BYTES && !delayClose) {
+    if (sendQueueFull() && !delayClose) {
         LOG(WARNING) << "Closing slow consumer " << characterName;
         setDelayClose();
         return false;
     }
     Server::scheduleFlush(this, lazy);
     return true;
+}
+
+bool ConnectionInstance::sendQueueFull() const {
+    return queuedBytes > MAX_SEND_QUEUE_BYTES + exemptBytes;
+}
+
+// ! The user list is queued whole and has no size limit, so counting it could lock out every login.
+bool ConnectionInstance::sendExempt(MessagePtr message) {
+    exemptBytes += message->length();
+    return send(message);
 }
 
 const string& ConnectionInstance::lisEntry() {
@@ -108,7 +119,7 @@ const string& ConnectionInstance::lisEntry() {
 }
 
 bool ConnectionInstance::sendRaw(string& message) {
-    if (closed || queuedBytes > MAX_SEND_QUEUE_BYTES)
+    if (closed || sendQueueFull())
         return false;
 
     MessageBuffer* buffer = new MessageBuffer();

@@ -316,6 +316,7 @@ void Server::flushConnection(ConnectionInstance* con) {
             return;
         }
     }
+    con->exemptBytes = 0;
     if (con->writeArmed) {
         con->writeArmed = false;
         ev_io_stop(server_loop, con->writeEvent);
