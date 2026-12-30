@@ -50,9 +50,8 @@ void LoginEvHTTPClient::responseCallback(HTTPReply* reply) {
     loginReply->connection = reply->connection();
     loginReply->success = reply->success() && (reply->status() == 200);
     loginReply->message = reply->body();
-    addReply(loginReply);
     delete reply;
-    reply = nullptr;
+    addReply(loginReply);
 }
 
 void LoginEvHTTPClient::processLogin(LoginRequest* request) {

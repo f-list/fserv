@@ -289,6 +289,8 @@ private:
 
     static void startQueuedRequests();
 
+    static void finishWithCode(HTTPRequest* request);
+
     static void processResponseDone(HTTPRequest* request, CURLcode result);
 
     static void checkForFinishedRequests();

@@ -141,6 +141,14 @@ void HTTPClient::checkForFinishedRequests() {
     startQueuedRequests();
 }
 
+// ! Drop the request first. The reply has to hold the last reference here, so connections are only freed on the main thread.
+void HTTPClient::finishWithCode(HTTPRequest* request) {
+    httpCodeCallback callback = request->codeCallback();
+    HTTPReply* reply = request->reply();
+    delete request;
+    callback(reply);
+}
+
 void HTTPClient::processResponseDone(HTTPRequest* request, CURLcode result) {
     DLOG(INFO) << "Request done.";
     long status = 499;
@@ -152,8 +160,7 @@ void HTTPClient::processResponseDone(HTTPRequest* request, CURLcode result) {
     DLOG(INFO) << "Request done with result: " << (long)result << " status: " << status << " body: " << request->reply()->body();
     if (request->codeCallback()) {
         DLOG(INFO) << "Calling code callback.";
-        request->codeCallback()(request->reply());
-        delete request;
+        finishWithCode(request);
         return;
     }
     DLOG(INFO) << "Calling lua callback.";
@@ -222,6 +229,11 @@ void HTTPClient::startQueuedRequests() {
         HTTPRequest* request = getRequest();
         if (request == nullptr)
             return;
+        // ^ Only logins set a code callback. Reports still need to go out after the sender leaves.
+        if (request->codeCallback() && request->connection() && request->connection()->closed) {
+            finishWithCode(request);
+            continue;
+        }
         processRequest(request);
     }
 }
