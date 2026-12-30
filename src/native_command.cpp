@@ -105,6 +105,7 @@ FReturnCode NativeCommand::DebugCommand(ConnectionPtr& con, string& payload) {
                         );
             }
         } else {
+            StartupConfig::init();
             json_t* argnode = json_object_get(topnode, "arg");
             if (!json_is_string(argnode)) {
                 json_decref(topnode);
