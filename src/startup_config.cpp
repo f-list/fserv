@@ -100,7 +100,7 @@ bool StartupConfig::getBool(const char* name, bool &value) {
         value = boolMap[key];
         return true;
     } else {
-        LOG(DFATAL) << "Could not find boolean config value '" << key << "'";
+        LOG(FATAL) << "Could not find boolean config value '" << key << "'";
     }
     return false;
 }
@@ -111,7 +111,7 @@ bool StartupConfig::getBool(const char* name) {
     if (boolMap.count(key) != 0) {
         ret = boolMap[key];
     } else {
-        LOG(DFATAL) << "Could not find boolean config value '" << key << "', returning false";
+        LOG(FATAL) << "Could not find boolean config value '" << key << "', returning false";
     }
     return ret;
 }
@@ -122,7 +122,7 @@ bool StartupConfig::getDouble(const char* name, double &value) {
         value = doubleMap[key];
         return true;
     } else {
-        LOG(DFATAL) << "Could not find double config value '" << key << "'";
+        LOG(FATAL) << "Could not find double config value '" << key << "'";
     }
     return false;
 }
@@ -133,7 +133,7 @@ double StartupConfig::getDouble(const char* name) {
     if (doubleMap.count(key) != 0) {
         ret = doubleMap[key];
     } else {
-        LOG(DFATAL) << "Could not find double config value '" << key << "', returning 0.0";
+        LOG(FATAL) << "Could not find double config value '" << key << "', returning 0.0";
     }
     return ret;
 }
@@ -144,7 +144,7 @@ bool StartupConfig::getString(const char* name, string &value) {
         value = stringMap[key];
         return true;
     } else {
-        LOG(DFATAL) << "Could not find string config value '" << key << "'";
+        LOG(FATAL) << "Could not find string config value '" << key << "'";
     }
     return false;
 }
@@ -155,7 +155,7 @@ string StartupConfig::getString(const char* name) {
     if (stringMap.count(key) != 0) {
         ret = stringMap[key];
     } else {
-        LOG(DFATAL) << "Could not find string config value '" << key << "', returning empty string";
+        LOG(FATAL) << "Could not find string config value '" << key << "', returning empty string";
     }
     return ret;
 }
@@ -166,7 +166,7 @@ bool StartupConfig::getStringList(const char* name, vector<string> &value) {
         value = stringListMap[key];
         return true;
     } else {
-        LOG(DFATAL) << "Could not find string list config value '" << key << "', returning empty list'";
+        LOG(FATAL) << "Could not find string list config value '" << key << "', returning empty list'";
     }
     return false;
 }

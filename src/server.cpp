@@ -377,7 +377,7 @@ bool Server::parseLBList() {
     for(auto& lb : lbs) {
         auto valid = inet_pton(AF_INET, lb.c_str(), &address);
         if(valid != 1) {
-            LOG(DFATAL) << "Invalid load balancer address provided: " << lb;
+            LOG(FATAL) << "Invalid load balancer address provided: " << lb;
             allValid = false;
             continue;
         }
@@ -738,7 +738,7 @@ void Server::runTesting() {
     luaInTimeout = false;
     int ret = luaL_dofile(sL, "./script/tests.lua");
     if (ret) {
-        LOG(DFATAL) << "Failed to load testing lua script: " << lua_tostring(sL, -1);
+        LOG(FATAL) << "Failed to load testing lua script: " << lua_tostring(sL, -1);
         return;
     }
 
@@ -1323,14 +1323,14 @@ void Server::initLua() {
     luaTimer = luaGetTime();
     int ret = luaL_dofile(sL, "./script/main.lua");
     if (ret) {
-        LOG(DFATAL) << "Failed to load chat server lua script: " << lua_tostring(sL, -1);
+        LOG(FATAL) << "Failed to load chat server lua script: " << lua_tostring(sL, -1);
         return;
     }
     luaInTimeout = false;
 
     lua_getglobal(sL, "on_error");
     if (lua_type(sL, -1) != LUA_TFUNCTION) {
-        LOG(DFATAL) << "Could not find 'on_error' function. Unexpected type for 'on_error', expected function, got "
+        LOG(FATAL) << "Could not find 'on_error' function. Unexpected type for 'on_error', expected function, got "
                     << lua_typename(sL, -1);
     }
     lua_pop(sL, 1);
