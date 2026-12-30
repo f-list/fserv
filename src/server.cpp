@@ -687,6 +687,7 @@ void Server::prepareShutdownConnection(ConnectionInstance* instance) {
         lua_pushlightuserdata(sL, instance);
         if (lua_pcall(sL, 1, 0, LUA_ABSINDEX(sL, -4))) {
             LOG(WARNING) << "Lua error while calling pre_disconnect. Error returned was: " << lua_tostring(sL, -1);
+            lua_pop(sL, 1);
         }
         lua_pop(sL, 2);
         if (top != lua_gettop(sL)) {
