@@ -199,7 +199,7 @@ void HTTPClient::processRequest(HTTPRequest* request) {
     curl_easy_setopt(easy, CURLOPT_USERAGENT, "fserv 0.9 (by Kira)");
     if (request->method() == "POST") {
         curl_easy_setopt(easy, CURLOPT_POST, 1L);
-        curl_easy_setopt(easy, CURLOPT_POSTFIELDS, request->postString().c_str());
+        curl_easy_setopt(easy, CURLOPT_COPYPOSTFIELDS, request->postString().c_str());
     }
     err = curl_multi_add_handle(multiHandle, easy);
     if (err != CURLM_OK) {
